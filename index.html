@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>البيت البناني | Lebanese House — لوحة إدارة المنيو الإلكتروني</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+tailwind.config={theme:{extend:{fontFamily:{sans:['Tajawal','sans-serif']},colors:{brand:{50:'#fff7ed',100:'#ffedd5',200:'#fed7aa',300:'#fdba74',400:'#fb923c',500:'#f97316',600:'#ea580c',700:'#c2410c',800:'#9a3412',900:'#7c2d12',950:'#431407'}}}}};
+</script>
+<style>
+body{font-family:'Tajawal',sans-serif;background:radial-gradient(circle at 100% 0,rgba(253,186,116,.22),transparent 42%),radial-gradient(circle at 0 60%,rgba(255,237,213,.45),transparent 45%),#ffffff;background-attachment:scroll;color:#431407;overflow-x:hidden}
+.glass{background:rgba(255,255,255,.96);border:1px solid rgba(249,115,22,.18);box-shadow:0 10px 28px -12px rgba(154,52,18,.08)}
+.ccard{background:#fff;border:1.5px solid #ffedd5;transition:all .22s ease}
+.ccard:hover{transform:translateY(-2px);border-color:#f97316;box-shadow:0 14px 28px -12px rgba(234,88,12,.16)}
+.gg{background:linear-gradient(135deg,#c2410c 0%,#ea580c 48%,#f97316 100%)}
+@keyframes pop{0%{opacity:0;transform:scale(.96) translateY(8px)}100%{opacity:1;transform:none}}
+.pop{animation:pop .2s ease-out forwards}
+.inp{width:100%;padding:.55rem .75rem;border-radius:.75rem;background:#fff7ed;border:1px solid #fed7aa;font-size:.85rem;color:#431407}
+.inp:focus{background:#fff;outline:none;box-shadow:0 0 0 2px #f97316}
+.role-viewer [data-need=edit],.role-viewer [data-need=delete],.role-editor [data-need=delete]{display:none!important}
+#navCats.open .chev{transform:rotate(180deg)}
+.chev{transition:transform .2s}
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- تسجيل الدخول المحلي -->
+<div id="login" class="fixed inset-0 z-[100] bg-gradient-to-br from-brand-50 via-white to-orange-100/70 flex items-center justify-center p-4">
+  <form onsubmit="login(event)" class="bg-white w-full max-w-md rounded-3xl p-7 shadow-2xl border border-brand-200 pop space-y-4">
+    <div class="text-center">
+      <div class="w-16 h-16 rounded-2xl gg text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-orange-500/20"><i data-lucide="flame" class="w-8 h-8"></i></div>
+      <h1 class="text-2xl font-black text-brand-950">البيت البناني | Lebanese House</h1>
+      <p class="text-sm text-brand-700 mt-1">تسجيل دخول لوحة إدارة المنيو الإلكتروني</p>
+    </div>
+    <div><label class="block text-xs font-bold mb-1.5">الاسم</label><input id="lName" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="اكتب اسمك (مثال: مدير النظام)" class="inp font-bold"></div>
+    <div><label class="block text-xs font-bold mb-1.5">كلمة المرور</label><input id="lPass" type="password" required dir="ltr" autocomplete="current-password" class="inp text-left"></div>
+    <div id="lErr" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold"></div>
+    <div id="lOk" class="hidden p-3 rounded-xl bg-brand-50 border border-brand-200 text-brand-800 text-xs font-bold"></div>
+    <button id="lBtn" class="w-full py-3.5 rounded-xl gg text-white font-black text-sm shadow-lg shadow-orange-500/25">دخول إلى لوحة التحكم</button>
+    <button type="button" id="lSwitch" onclick="toggleMode()" class="w-full text-center text-xs font-bold text-brand-700 hover:underline">طلب إنشاء حساب جديد</button>
+  </form>
+</div>
+
+<!-- الشريط العلوي -->
+<header class="sticky top-0 z-30 glass border-b border-brand-200/80">
+  <div class="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <button onclick="toggleSide()" class="lg:hidden p-2.5 rounded-xl bg-brand-100 text-brand-800"><i data-lucide="menu" class="w-5 h-5"></i></button>
+      <div onclick="goHome()" class="flex items-center gap-3 cursor-pointer">
+        <div class="w-11 h-11 rounded-2xl gg flex items-center justify-center text-white shadow-md shadow-orange-500/20"><i data-lucide="utensils-crossed" class="w-5 h-5"></i></div>
+        <div>
+          <div class="flex items-center gap-2"><h1 class="text-base sm:text-lg font-black text-brand-950">البيت البناني</h1><span class="text-xs font-extrabold text-brand-700 bg-brand-100 px-2 py-0.5 rounded-lg" dir="ltr">Lebanese House</span></div>
+          <p class="text-[11px] text-brand-700/80">نظام إدارة المنيو والأقسام والمخزون</p>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2.5 bg-brand-50 border border-brand-300 px-3 py-1.5 rounded-xl">
+        <div id="avatar" class="w-8 h-8 rounded-lg gg text-white flex items-center justify-center text-xs font-black">د</div>
+        <div class="leading-tight"><span id="userName" class="block text-xs font-black max-w-[140px] truncate"></span><span id="userRole" class="block text-[10px] text-brand-700 font-bold"></span></div>
+      </div>
+      <button onclick="logout()" title="تسجيل خروج" class="p-2.5 rounded-xl bg-white hover:bg-rose-50 border border-brand-200 text-brand-700 hover:text-rose-600"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+      <button onclick="openPreview()" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl gg text-white text-sm font-bold shadow-md shadow-orange-500/20"><i data-lucide="eye" class="w-4 h-4"></i><span class="hidden md:inline">معاينة كزبون</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="flex-1 flex relative">
+  <div id="backdrop" onclick="toggleSide()" class="fixed inset-0 z-30 bg-brand-950/40 hidden lg:hidden"></div>
+  <aside id="side" class="fixed lg:sticky top-0 lg:top-[69px] right-0 z-40 h-screen lg:h-[calc(100vh-69px)] w-72 bg-white border-l border-brand-200/90 transition-transform duration-300 translate-x-full lg:translate-x-0 overflow-y-auto p-4 space-y-4">
+    <button onclick="goHome()" id="navHome" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold"><span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>الرئيسية</span></button>
+    <div>
+      <button onclick="toggleCats()" id="navCats" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold text-brand-900 hover:bg-brand-50"><span class="flex items-center gap-2.5"><i data-lucide="folder" class="w-4 h-4"></i>الأقسام</span><span class="flex items-center gap-2"><span id="navCount" class="text-xs text-brand-600">0</span><i data-lucide="chevron-down" class="chev w-4 h-4"></i></span></button>
+      <nav id="sideCats" class="hidden mt-1.5 mr-3 pr-3 border-r-2 border-brand-200 space-y-1.5"></nav>
+    </div>
+    <button onclick="openOcc()" id="navOcc" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold"><span class="flex items-center gap-2.5"><i data-lucide="gift" class="w-4 h-4"></i>بوكس المناسبات</span><span id="occCount" class="text-xs font-extrabold opacity-80">0</span></button>
+    <button onclick="openBackups()" id="navBackup" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold"><span class="flex items-center gap-2.5"><i data-lucide="history" class="w-4 h-4"></i>النسخ الاحتياطي (الرجوع للنسخة)</span></button>
+    <button onclick="openStaff()" id="navStaff" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold"><span class="flex items-center gap-2.5"><i data-lucide="shield-check" class="w-4 h-4"></i>الحسابات المفتوحة والصلاحيات</span><span id="staffBadge" class="hidden px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-black">0</span></button>
+    <button onclick="exportExcel()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold text-brand-900 hover:bg-brand-50"><span class="flex items-center gap-2.5"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>تصدير المنيو (Excel)</span></button>
+  </aside>
+
+  <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6">
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div class="glass rounded-2xl p-4 flex items-center justify-between"><div><p class="text-xs text-brand-700">إجمالي الأقسام</p><h3 id="sC" class="text-2xl font-black text-brand-950">0</h3></div><div class="w-11 h-11 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center"><i data-lucide="layers" class="w-5 h-5"></i></div></div>
+      <div class="glass rounded-2xl p-4 flex items-center justify-between"><div><p class="text-xs text-brand-700">إجمالي الأطباق</p><h3 id="sD" class="text-2xl font-black text-brand-950">0</h3></div><div class="w-11 h-11 rounded-2xl bg-orange-100 text-orange-700 flex items-center justify-center"><i data-lucide="utensils" class="w-5 h-5"></i></div></div>
+      <div class="glass rounded-2xl p-4 flex items-center justify-between"><div><p class="text-xs text-brand-700">الأطباق المتوفرة</p><h3 id="sA" class="text-2xl font-black text-brand-600">0</h3></div><div class="w-11 h-11 rounded-2xl bg-brand-500/15 text-brand-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div></div>
+      <div class="glass rounded-2xl p-4 flex items-center justify-between"><div><p class="text-xs text-brand-700">أوشكت على الانتهاء</p><h3 id="sL" class="text-2xl font-black text-amber-600">0</h3></div><div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-600 flex items-center justify-center"><i data-lucide="package-minus" class="w-5 h-5"></i></div></div>
+    </section>
+
+    <!-- الأقسام -->
+    <section id="home" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-3xl border border-brand-200/80 shadow-sm">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-6 rounded-full gg inline-block"></span>أقسام منيو البيت البناني (Lebanese House)</h2>
+          <p class="text-xs sm:text-sm text-brand-700/80 mt-0.5">اختر قسماً لعرض وإدارة الأطباق وعدد الحبات</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-60"><i data-lucide="search" class="w-4 h-4 text-brand-500 absolute right-3.5 top-1/2 -translate-y-1/2"></i><input id="catSearch" oninput="renderCats()" placeholder="ابحث عن قسم..." class="inp pr-10"></div>
+          <button data-need="edit" onclick="addNewCat()" class="px-3.5 py-2.5 rounded-xl gg text-white text-xs font-black shrink-0 flex items-center gap-1"><i data-lucide="plus" class="w-4 h-4"></i>قسم جديد</button>
+        </div>
+      </div>
+      <div id="catGrid" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-3xl border border-brand-200 p-4 shadow-sm"><h3 class="font-black text-sm flex items-center gap-2 mb-3"><i data-lucide="history" class="w-4 h-4 text-brand-600"></i>التعديلات الجديدة</h3><div id="changesList" class="space-y-2 text-xs max-h-72 overflow-y-auto"></div></div>
+        <div class="bg-white rounded-3xl border border-rose-200 p-4 shadow-sm"><h3 class="font-black text-sm flex items-center gap-2 mb-3"><i data-lucide="package-x" class="w-4 h-4 text-rose-600"></i>الأطباق المنتهية <span id="outCount" class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[11px]">0</span></h3><div id="outList" class="space-y-2 text-xs max-h-72 overflow-y-auto"></div></div>
+      </div>
+    </section>
+
+    <!-- أطباق القسم -->
+    <section id="catView" class="hidden space-y-5">
+      <div class="bg-white p-4 sm:p-5 rounded-3xl border border-brand-200 flex items-center gap-3 shadow-sm">
+        <button onclick="goHome()" class="p-2.5 rounded-xl bg-brand-100 hover:bg-brand-200 text-brand-800 flex items-center gap-1.5 text-sm font-bold shrink-0"><i data-lucide="arrow-right" class="w-4 h-4"></i>الأقسام</button>
+        <div class="h-8 w-px bg-brand-200"></div>
+        <div><div class="flex items-center gap-2"><h2 id="catTitle" class="text-lg sm:text-2xl font-black"></h2><span id="catCount" class="text-xs font-bold text-brand-700"></span></div><p class="text-xs text-brand-600">إدارة الأطباق والأسعار وعدد الحبات</p></div>
+      </div>
+      <div id="dToolbar" class="flex flex-col sm:flex-row items-stretch gap-2.5">
+        <div class="relative flex-1"><i data-lucide="search" class="w-4 h-4 text-brand-500 absolute right-3.5 top-1/2 -translate-y-1/2"></i><input id="dSearch" oninput="renderDishes()" placeholder="ابحث عن اسم الطبق أو الوصف في هذا القسم..." class="inp pr-10 py-3 rounded-2xl bg-white"></div>
+        <button data-need="edit" onclick="openDish()" class="px-4 py-3 rounded-2xl gg text-white text-sm font-black shadow-md shadow-orange-500/20 flex items-center justify-center gap-1.5 shrink-0"><i data-lucide="plus-circle" class="w-4 h-4"></i>إضافة طبق</button>
+        <button data-need="edit" onclick="openDraft()" class="px-4 py-3 rounded-2xl bg-brand-50 border border-brand-300 text-brand-800 text-sm font-black flex items-center justify-center gap-1.5 shrink-0"><i data-lucide="pencil-line" class="w-4 h-4"></i>مسودة</button>
+        <select id="dFilter" onchange="renderDishes()" class="sm:w-48 px-4 py-3 rounded-2xl bg-white border border-brand-200 text-sm font-bold shrink-0">
+          <option value="all">جميع الحالات</option><option value="available">المتوفر فقط</option><option value="unavailable">غير المتوفر فقط</option><option value="low">أوشك على الانتهاء</option>
+        </select>
+      </div>
+      <div id="subTabs" class="flex flex-wrap gap-2"></div>
+      <div id="dishGrid" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
+      <div id="dishEmpty" class="hidden bg-white rounded-3xl border border-brand-200 p-10 text-center">
+        <h3 class="text-lg font-extrabold">لا توجد أطباق مطابقة</h3>
+        <p class="text-sm text-brand-700/75 mt-1">أضف طبقاً جديداً أو غيّر البحث.</p>
+      </div>
+      <div id="draftView" class="hidden space-y-3">
+        <div class="sticky top-[70px] z-20 bg-brand-50 border border-brand-300 rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div class="min-w-0"><h3 class="font-black text-brand-900 flex items-center gap-2"><i data-lucide="pencil-line" class="w-4 h-4"></i>مسودة القسم</h3><p id="draftInfo" class="text-xs text-brand-800/90 mt-0.5"></p></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="closeDraft()" class="px-3.5 py-2.5 rounded-xl bg-white border border-brand-300 text-brand-900 text-xs font-black">رجوع للأطباق</button>
+            <button id="dDiscard" onclick="discardDraft()" class="px-3.5 py-2.5 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-black disabled:opacity-50">حذف المسودة</button>
+            <button id="dPublish" onclick="publishDraft()" class="px-4 py-2.5 rounded-xl gg text-white text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50"><i data-lucide="upload" class="w-4 h-4"></i>رفع التعديلات</button>
+          </div>
+        </div>
+        <div id="draftList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- الحسابات والصلاحيات -->
+    <section id="staffView" class="hidden space-y-4">
+      <div class="bg-white p-4 sm:p-5 rounded-3xl border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div><h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-6 rounded-full gg inline-block"></span>الحسابات المفتوحة والصلاحيات</h2>
+        <p class="text-xs sm:text-sm text-brand-700/80 mt-0.5">إدارة صلاحيات المستخدمين • مدير: كل الصلاحيات • مشرف: إضافة وتعديل الأطباق • مراقب: عرض فقط</p></div>
+      </div>
+      <div id="staffList" class="space-y-3"></div>
+    </section>
+
+    <!-- النسخ الاحتياطي -->
+    <section id="backupView" class="hidden space-y-4">
+      <div class="bg-white p-4 sm:p-5 rounded-3xl border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div><h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-6 rounded-full gg inline-block"></span>النسخ الاحتياطي</h2>
+        <p class="text-xs sm:text-sm text-brand-700/80 mt-0.5">تُحفظ النسخ في قاعدة البيانات، ويمكنك الرجوع لأي نسخة في أي وقت</p></div>
+        <button onclick="makeBackup()" class="px-4 py-2.5 rounded-xl gg text-white text-sm font-bold flex items-center gap-1.5 self-start sm:self-auto"><i data-lucide="save" class="w-4 h-4"></i>حفظ نسخة الآن</button>
+      </div>
+      <div id="backupList" class="space-y-3"></div>
+    </section>
+
+    <!-- بوكس المناسبات -->
+    <section id="occView" class="hidden space-y-4">
+      <div class="bg-white p-4 sm:p-5 rounded-3xl border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div>
+          <div class="flex items-center gap-2"><h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-6 rounded-full gg inline-block"></span>بوكس المناسبات</h2><span id="occCountLbl" class="text-xs font-bold text-brand-700"></span></div>
+          <p class="text-xs sm:text-sm text-brand-700/80 mt-0.5">إدارة بوكسات العزائم والمناسبات التي تظهر لزبائن المنيو</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-60"><i data-lucide="search" class="w-4 h-4 text-brand-500 absolute right-3.5 top-1/2 -translate-y-1/2"></i><input id="occSearch" oninput="renderOcc()" placeholder="ابحث عن بوكس..." class="inp pr-10"></div>
+          <button data-need="edit" onclick="openOccModal()" class="px-3.5 py-2.5 rounded-xl gg text-white text-xs font-black shrink-0 flex items-center gap-1"><i data-lucide="plus" class="w-4 h-4"></i>بوكس جديد</button>
+        </div>
+      </div>
+      <div id="occGrid" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
+      <div id="occEmpty" class="hidden bg-white rounded-3xl border border-brand-200 p-10 text-center">
+        <h3 class="text-lg font-extrabold">لا توجد بوكسات مطابقة</h3>
+        <p class="text-sm text-brand-700/75 mt-1">أضف بوكساً جديداً أو غيّر البحث.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- نافذة القسم -->
+<div id="catModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-brand-950/60">
+  <form onsubmit="saveCat(event)" class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden pop">
+    <div class="px-6 py-4 gg text-white flex items-center justify-between"><h3 id="cModalTitle" class="text-lg font-extrabold">تعديل بيانات القسم</h3><button type="button" onclick="modal('catModal',false)" class="p-1.5 rounded-xl bg-white/15"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-6 space-y-4">
+      <input type="hidden" id="cId">
+      <div><label class="block text-xs font-bold mb-1.5">اسم القسم *</label><input id="cName" required class="inp font-bold"></div>
+      <div><label class="block text-xs font-bold mb-1.5">وصف مختصر للقسم</label><input id="cDesc" class="inp"></div>
+      <div><label class="block text-xs font-bold mb-1.5">مكان القسم في منيو الزبائن</label><select id="cGroup" class="inp font-bold"><option value="popular">الأقسام الرئيسية</option><option value="secondary">الأقسام الثانوية</option></select></div>
+      <div class="flex justify-end gap-2"><button type="button" onclick="modal('catModal',false)" class="px-5 py-2.5 rounded-xl bg-brand-100 text-brand-800 text-sm font-bold">إلغاء</button><button class="px-6 py-2.5 rounded-xl gg text-white text-sm font-bold">حفظ</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- نافذة الطبق -->
+<div id="dishModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-brand-950/60 overflow-y-auto">
+  <form onsubmit="saveDish(event)" class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden pop my-auto">
+    <div class="px-6 py-3.5 gg text-white flex items-center justify-between"><h3 id="dTitle" class="text-lg font-extrabold">إضافة طبق جديد</h3><button type="button" onclick="modal('dishModal',false)" class="p-1.5 rounded-xl bg-white/15"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-5 space-y-3.5 max-h-[85vh] overflow-y-auto">
+      <input type="hidden" id="dId">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-brand-50/70 p-3 rounded-2xl border border-brand-200/80">
+        <div class="sm:col-span-4 flex items-center gap-2.5">
+          <div class="relative w-24 h-20 rounded-xl overflow-hidden bg-white border border-brand-200 shrink-0">
+            <img id="dPrev" class="w-full h-full object-cover" alt="">
+            <button type="button" id="dClear" onclick="clearImg()" class="hidden absolute top-1 left-1 p-1 rounded-md bg-rose-600 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>
+          </div>
+          <label class="cursor-pointer flex-1 py-2 px-2.5 rounded-xl bg-white hover:bg-brand-100 border border-dashed border-brand-400 text-center"><span class="block text-[11px] font-extrabold">صورة الطبق</span><span class="block text-[10px] text-brand-600">اختر ملف</span><input type="file" accept="image/*" class="hidden" onchange="upImg(event)"></label>
+        </div>
+        <div class="sm:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div><label class="block text-[11px] font-bold mb-1">اسم الطبق *</label><input id="dName" required class="inp font-bold"></div>
+          <div><label class="block text-[11px] font-bold mb-1">القسم *</label><select id="dCat" required onchange="fillSubs()" class="inp font-bold"></select></div>
+        </div>
+      </div>
+      <div id="dSubWrap" class="hidden"><label class="block text-[11px] font-bold mb-1">الفرع *</label><select id="dSub" class="inp font-bold"></select></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div><label class="block text-[11px] font-bold mb-1">السعر (د.ع) *</label><input id="dPrice" required inputmode="numeric" oninput="fmtInput(this)" dir="ltr" class="inp text-left font-black"></div>
+        <div><label class="block text-[11px] font-bold mb-1">عدد الحبات المتوفرة *</label><input id="dStock" type="number" required min="0" value="15" class="inp font-black"></div>
+        <div><label class="block text-[11px] font-bold mb-1">تنبيه قبل الانتهاء (حبات)</label><input id="dLow" type="number" min="1" value="3" class="inp font-bold"></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div><label class="block text-[11px] font-bold mb-1">الإيموجي</label><input id="dEmoji" maxlength="8" placeholder="🍕" class="inp font-bold"></div>
+        <div class="sm:col-span-2"><label class="block text-[11px] font-bold mb-1">الشارة (مثال: الأكثر طلباً، حار 🔥)</label><input id="dBadge" maxlength="40" class="inp"></div>
+      </div>
+      <div><label class="block text-[11px] font-bold mb-1">الوصف والمكونات</label><textarea id="dDesc" rows="2" placeholder="اكتب وصف الطبق والسعرات أو المكونات..." class="inp"></textarea></div>
+      <div class="flex items-center justify-between p-3 rounded-2xl bg-brand-50 border border-brand-200">
+        <div><p class="text-sm font-bold">حالة توفر الطبق</p><p class="text-[11px] text-brand-700">تفعيل أو إيقاف ظهور الطبق للزبائن</p></div>
+        <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="dAvail" checked class="sr-only peer"><div class="w-12 h-6 bg-rose-500/80 rounded-full peer peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div></label>
+      </div>
+      <div class="flex justify-end gap-2.5"><button type="button" onclick="modal('dishModal',false)" class="px-4 py-2 rounded-xl bg-brand-100 text-brand-800 text-sm font-bold">إلغاء</button><button id="dSave" class="px-5 py-2 rounded-xl gg text-white text-sm font-bold shadow-lg">حفظ الطبق</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- نافذة بوكس المناسبات -->
+<div id="occModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-brand-950/60 overflow-y-auto">
+  <form onsubmit="saveOcc(event)" class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden pop my-auto">
+    <div class="px-6 py-3.5 gg text-white flex items-center justify-between"><h3 id="oTitle" class="text-lg font-extrabold">إضافة بوكس جديد</h3><button type="button" onclick="modal('occModal',false)" class="p-1.5 rounded-xl bg-white/15"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-5 space-y-3.5 max-h-[85vh] overflow-y-auto">
+      <input type="hidden" id="oId">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-brand-50/70 p-3 rounded-2xl border border-brand-200/80">
+        <div class="sm:col-span-4 flex items-center gap-2.5">
+          <div class="relative w-24 h-20 rounded-xl overflow-hidden bg-white border border-brand-200 shrink-0">
+            <img id="oPrev" class="w-full h-full object-cover" alt="">
+            <button type="button" id="oClear" onclick="clearOccImg()" class="hidden absolute top-1 left-1 p-1 rounded-md bg-rose-600 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>
+          </div>
+          <label class="cursor-pointer flex-1 py-2 px-2.5 rounded-xl bg-white hover:bg-brand-100 border border-dashed border-brand-400 text-center"><span class="block text-[11px] font-extrabold">صورة البوكس</span><span class="block text-[10px] text-brand-600">اختر ملف</span><input type="file" accept="image/*" class="hidden" onchange="upOccImg(event)"></label>
+        </div>
+        <div class="sm:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div><label class="block text-[11px] font-bold mb-1">اسم البوكس *</label><input id="oName" required class="inp font-bold"></div>
+          <div><label class="block text-[11px] font-bold mb-1">السعر (د.ع) *</label><input id="oPrice" required inputmode="numeric" oninput="fmtInput(this)" dir="ltr" class="inp text-left font-black"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-1"><label class="block text-[11px] font-bold mb-1">يكفي (عدد الأشخاص)</label><input id="oServes" placeholder="يكفي 6 - 8 أشخاص" class="inp font-bold"></div>
+        <div><label class="block text-[11px] font-bold mb-1">الإيموجي</label><input id="oEmoji" maxlength="8" placeholder="👑" class="inp font-bold"></div>
+        <div><label class="block text-[11px] font-bold mb-1">الشارة</label><input id="oBadge" maxlength="40" placeholder="الأكثر طلباً للعزائم" class="inp"></div>
+      </div>
+      <div><label class="block text-[11px] font-bold mb-1">محتويات البوكس والوصف</label><textarea id="oDesc" rows="2" placeholder="اكتب محتويات البوكس..." class="inp"></textarea></div>
+      <div class="flex items-center justify-between p-3 rounded-2xl bg-brand-50 border border-brand-200">
+        <div><p class="text-sm font-bold">حالة توفر البوكس</p><p class="text-[11px] text-brand-700">تفعيل أو إيقاف ظهور البوكس للزبائن</p></div>
+        <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="oAvail" checked class="sr-only peer"><div class="w-12 h-6 bg-rose-500/80 rounded-full peer peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div></label>
+      </div>
+      <div class="flex justify-end gap-2.5"><button type="button" onclick="modal('occModal',false)" class="px-4 py-2 rounded-xl bg-brand-100 text-brand-800 text-sm font-bold">إلغاء</button><button class="px-5 py-2 rounded-xl gg text-white text-sm font-bold shadow-lg">حفظ البوكس</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- معاينة الزبون -->
+<div id="prevModal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-brand-950/75">
+  <div class="bg-white w-full max-w-4xl h-[92vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden pop">
+    <div class="px-5 py-3.5 gg text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <span class="text-sm font-extrabold">معاينة حية لزبائن البيت البناني | Lebanese House</span>
+      <div class="flex items-center gap-4">
+        <label class="flex items-center gap-2 text-xs cursor-pointer font-bold"><input type="checkbox" id="hideOff" onchange="renderPreview()">إخفاء الأطباق غير المتوفرة</label>
+        <button onclick="modal('prevModal',false)" class="px-3 py-1.5 rounded-xl bg-white/20 text-xs font-bold">إغلاق</button>
+      </div>
+    </div>
+    <div id="prevBody" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-brand-50/30"></div>
+  </div>
+</div>
+
+<!-- تأكيد الحذف -->
+<div id="confModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-brand-950/65">
+  <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl text-center pop">
+    <div class="w-14 h-14 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4"><i data-lucide="alert-triangle" class="w-7 h-7"></i></div>
+    <h4 id="confTitle" class="text-lg font-black"></h4><p id="confMsg" class="text-sm text-brand-700 mt-1.5 mb-6"></p>
+    <div class="flex gap-3"><button onclick="modal('confModal',false)" class="flex-1 py-2.5 rounded-xl bg-brand-100 text-brand-800 text-sm font-bold">إلغاء</button><button id="confOk" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold">تأكيد</button></div>
+  </div>
+</div>
+
+<div id="toasts" class="fixed bottom-5 left-5 z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
+
+<script>
+const FALL='https://placehold.co/600x400/ffedd5/ea580c?text=Lebanese+House';
+
+/* ===== الاتصال بقاعدة البيانات (Supabase) ===== */
+const SUPABASE_URL='https://scexnrnwtfntjlnlsmof.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjZXhucm53dGZudGpsbmxzbW9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMjYzMTEsImV4cCI6MjExMjYwMjMxMX0.bhDhAABb4U84z2xSKWFnDOQMwC1Hxjhyy5MuLYhcCMk';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let db={categories:[],subcategories:[],menu_items:[],occasion_boxes:[],staff_profiles:[],menu_backups:[],menu_changes:[],menu_drafts:{}};
+
+/* تنفيذ طلب على القاعدة مع معالجة الأخطاء. needRows: يجب أن يعيد صفاً واحداً على الأقل (يكشف رفض الصلاحيات) */
+async function q(p,needRows){
+  try{
+    const r=await p;
+    if(r.error){console.error(r.error);toast('تعذر تنفيذ العملية: '+(r.error.message||''),'error');return{ok:false}}
+    if(needRows&&(!r.data||!r.data.length)){toast('لا تملك صلاحية تنفيذ هذه العملية','error');return{ok:false}}
+    return{ok:true,data:r.data}
+  }catch(e){console.error(e);toast('تعذر الاتصال بقاعدة البيانات','error');return{ok:false}}
+}
+async function fetchAll(){
+  const t=n=>sb.from(n);
+  const [c,s,m,o,b,ch,dr,st]=await Promise.all([
+    t('categories').select('*').order('sort_order'),
+    t('subcategories').select('*').order('sort_order'),
+    t('menu_items').select('*').order('sort_order'),
+    t('occasion_boxes').select('*').order('sort_order'),
+    t('menu_backups').select('id,created_at,created_by,reason,categories_count,items_count').order('created_at',{ascending:false}),
+    t('menu_changes').select('*').order('at',{ascending:false}).limit(30),
+    t('menu_drafts').select('*'),
+    t('staff_profiles').select('*')
+  ]);
+  const bad=[c,s,m,o,b,ch,dr,st].find(r=>r.error);
+  if(bad){console.error(bad.error);toast('تعذر تحميل البيانات من قاعدة البيانات','error');return false}
+  db.categories=c.data;db.subcategories=s.data;db.menu_items=m.data;db.occasion_boxes=o.data;
+  db.menu_backups=b.data;db.menu_changes=ch.data;db.staff_profiles=st.data;
+  db.menu_drafts={};dr.data.forEach(x=>{db.menu_drafts[x.category_id]=x.draft});
+  return true;
+}
+async function refreshBackups(){
+  const r=await sb.from('menu_backups').select('id,created_at,created_by,reason,categories_count,items_count').order('created_at',{ascending:false});
+  if(!r.error)db.menu_backups=r.data;
+}
+
+let cats=[],dishes=[],cur=null,img='',confCb=null,staff=[],staffOpen=false,backups=[],backupOpen=false,changes=[],subs=[],curSub=null,occs=[],occOpen=false,oimg='';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+let icT;const ic=()=>{cancelAnimationFrame(icT);icT=requestAnimationFrame(()=>{try{lucide.createIcons()}catch(e){}})};
+function modal(id,show){const e=$(id);e.classList.toggle('hidden',!show);e.classList.toggle('flex',show);ic()}
+function toast(m,t='success'){const c={success:'bg-brand-600',error:'bg-rose-600',warning:'bg-amber-600',info:'bg-brand-900'}[t];const d=document.createElement('div');d.className=`pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-sm font-bold text-white pop ${c}`;d.textContent=m;$('toasts').appendChild(d);setTimeout(()=>d.remove(),3000)}
+function confirmBox(t,m,cb){$('confTitle').textContent=t;$('confMsg').textContent=m;confCb=cb;modal('confModal',true)}
+$('confOk').onclick=()=>{modal('confModal',false);confCb&&confCb()};
+function toggleSide(){const s=$('side'),o=s.classList.contains('translate-x-full');s.classList.toggle('translate-x-full',!o);$('backdrop').classList.toggle('hidden',!o)}
+function closeSide(){if(innerWidth<1024){$('side').classList.add('translate-x-full');$('backdrop').classList.add('hidden')}}
+
+function logChange(action,itemName,detail=''){
+  db.menu_changes.unshift({id:Date.now(),actor:me?me.display_name:'النظام',action,item_name:itemName,detail,at:new Date().toISOString()});
+  if(db.menu_changes.length>30)db.menu_changes.length=30;
+  sb.rpc('log_change',{p_action:action,p_item:itemName,p_detail:detail}).then(r=>{if(r.error)console.error(r.error)});
+}
+
+/* ===== المصادقة المحلية ===== */
+const ROLES={admin:'مدير النظام',editor:'مشرف',viewer:'مراقب'};
+let me=null;
+const can=a=>!!me&&(a==='edit'?me.role!=='viewer':me.role==='admin');
+let signup=false;
+function toggleMode(){signup=!signup;$('lBtn').textContent=signup?'إرسال طلب إنشاء حساب':'دخول إلى لوحة التحكم';$('lSwitch').textContent=signup?'لدي حساب — تسجيل الدخول':'طلب إنشاء حساب جديد';$('lErr').classList.add('hidden');$('lOk').classList.add('hidden')}
+
+function h128(s){let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
+  for(let i=0,k;i<s.length;i++){k=s.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179)}
+  h1=Math.imul(h3^(h1>>>18),597399067);h2=Math.imul(h4^(h2>>>22),2869860233);h3=Math.imul(h1^(h3>>>17),951274213);h4=Math.imul(h2^(h4>>>19),2716044179);
+  h1^=(h2^h3^h4);h2^=h1;h3^=h1;h4^=h1;return[h1>>>0,h2>>>0,h3>>>0,h4>>>0]}
+const nameKey=n=>n.trim().replace(/\s+/g,' ').normalize('NFKC').toLowerCase();
+const emailFor=n=>'u'+h128(nameKey(n)).map(x=>x.toString(16).padStart(8,'0')).join('')+'@baitlebanani.app';
+const showErr=m=>{$('lErr').textContent=m;$('lErr').classList.remove('hidden')};
+
+async function login(e){
+  e.preventDefault();$('lErr').classList.add('hidden');$('lOk').classList.add('hidden');
+  const name=$('lName').value.trim().replace(/\s+/g,' '),pass=$('lPass').value;
+  if(!name)return;
+  const email=emailFor(name),btn=$('lBtn');btn.disabled=true;
+  try{
+    if(signup){
+      const {data,error}=await sb.auth.signUp({email,password:pass,options:{data:{display_name:name}}});
+      if(error){showErr(/registered|already/i.test(error.message)?'هذا الاسم مسجل مسبقاً':(/password/i.test(error.message)?'كلمة المرور قصيرة (6 أحرف على الأقل)':error.message));return}
+      if(data.user&&data.user.identities&&!data.user.identities.length){showErr('هذا الاسم مسجل مسبقاً');return}
+      let msg='تم إرسال طلبك بنجاح! يمكنك تسجيل الدخول بعد موافقة المدير.';
+      if(data.session){
+        const p=await sb.from('staff_profiles').select('status').eq('user_id',data.user.id).maybeSingle();
+        if(p.data&&p.data.status==='approved')msg='تم إنشاء حساب المدير بنجاح! يمكنك الآن تسجيل الدخول.';
+        await sb.auth.signOut();
+      }
+      toggleMode();$('lOk').textContent=msg;$('lOk').classList.remove('hidden');return;
+    }
+    const {error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error){showErr(/confirm/i.test(error.message)?'الحساب غير مؤكد: أوقف خيار Confirm email من إعدادات Supabase ثم أعد المحاولة':'الاسم أو كلمة المرور غير صحيحة');return}
+    await startSession();
+  }catch(err){console.error(err);showErr('تعذر الاتصال بقاعدة البيانات، تحقق من الإنترنت')}
+  finally{btn.disabled=false}
+}
+
+async function startSession(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return false;
+  const r=await sb.from('staff_profiles').select('*').eq('user_id',session.user.id).maybeSingle();
+  const p=r.data;
+  if(!p||!p.is_active||p.status!=='approved'){
+    showErr(!p?'لا يوجد حساب مرتبط بهذا المستخدم':!p.is_active?'هذا الحساب موقوف من قبل المدير.':'حسابك بانتظار موافقة المدير.');
+    await sb.auth.signOut();return false;
+  }
+  if(!await fetchAll()){showErr('تعذر تحميل بيانات المنيو، أعد المحاولة');await sb.auth.signOut();return false}
+  sb.rpc('touch_login').then(()=>{});
+  enter(p);return true;
+}
+
+function enter(data){
+  me=data;$('login').classList.add('hidden');
+  document.body.classList.remove('role-admin','role-editor','role-viewer');document.body.classList.add('role-'+me.role);
+  $('userName').textContent=me.display_name;$('avatar').textContent=me.display_name[0].toUpperCase();$('userRole').textContent=ROLES[me.role];
+  $('navStaff').classList.toggle('hidden',!can('staff'));
+  staffOpen=backupOpen=occOpen=false;cur=null;
+  load();updBadge();toast(`مرحباً بك يا ${me.display_name}`);
+}
+async function logout(){
+  await leaveDraft();me=null;await sb.auth.signOut();$('lPass').value='';$('login').classList.remove('hidden');
+}
+
+/* ===== تحميل البيانات وعرضها ===== */
+function load(){
+  cats=[...db.categories].sort((a,b)=>a.sort_order-b.sort_order);
+  dishes=[...db.menu_items].sort((a,b)=>a.sort_order-b.sort_order);
+  changes=db.menu_changes||[];
+  subs=[...db.subcategories].sort((a,b)=>a.sort_order-b.sort_order);
+  staff=db.staff_profiles||[];
+  backups=db.menu_backups||[];
+  occs=[...db.occasion_boxes].sort((a,b)=>a.sort_order-b.sort_order);
+  render();
+}
+const isOn=d=>d.is_available&&d.stock>0;
+const isLow=d=>d.stock>0&&d.stock<=d.low_stock_alert;
+const navCls=(on,hid)=>'w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-extrabold transition '+(hid?'hidden ':'')+(on?'gg text-white shadow-md shadow-orange-500/20':'text-brand-900 hover:bg-brand-50');
+function render(){
+  const adm=can('staff'),other=staffOpen||backupOpen||occOpen,home=cur===null&&!other;
+  if(draftMode&&(cur!==draftCat||other))leaveDraft();
+  const inDraft=draftMode&&cur!==null&&!other;
+  $('sC').textContent=cats.length;$('sD').textContent=dishes.length;
+  $('sA').textContent=dishes.filter(isOn).length;$('sL').textContent=dishes.filter(isLow).length;$('navCount').textContent=cats.length;
+  $('navHome').className=navCls(home);$('navStaff').className=navCls(staffOpen,!adm);$('navBackup').className=navCls(backupOpen,!adm);$('navOcc').className=navCls(occOpen);$('occCount').textContent=occs.length;
+  $('sideCats').innerHTML=cats.map(c=>`<button onclick="openCat(${c.id})" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold transition ${cur===c.id?'bg-brand-100 border border-brand-300 text-brand-950':'text-brand-800 hover:bg-brand-50'}"><span class="truncate">${esc(c.name)}</span><span class="text-xs font-extrabold text-brand-600">${dishes.filter(d=>d.category_id===c.id).length}</span></button>`).join('');
+  $('staffView').classList.toggle('hidden',!staffOpen);$('backupView').classList.toggle('hidden',!backupOpen);$('occView').classList.toggle('hidden',!occOpen);
+  $('home').classList.toggle('hidden',!home);$('catView').classList.toggle('hidden',cur===null||other);
+  $('dToolbar').classList.toggle('hidden',inDraft);$('subTabs').classList.toggle('hidden',inDraft);$('dishGrid').classList.toggle('hidden',inDraft);$('draftView').classList.toggle('hidden',!inDraft);if(inDraft)$('dishEmpty').classList.add('hidden');
+  if(staffOpen)renderStaff();else if(backupOpen)renderBackups();else if(occOpen)renderOcc();else if(cur===null){renderCats();renderHomeCards()}else if(inDraft)renderDraft();else renderDishes();
+  ic();
+}
+function goHome(){cur=null;staffOpen=backupOpen=occOpen=false;render();closeSide()}
+function openCat(id){leaveDraft();cur=id;curSub=null;staffOpen=backupOpen=occOpen=false;$('dSearch').value='';$('dFilter').value='all';render();closeSide()}
+function setSub(id){curSub=id;renderDishes();ic()}
+function toggleCats(){$('sideCats').classList.toggle('hidden');$('navCats').classList.toggle('open')}
+
+function renderCats(){
+  const q=$('catSearch').value.trim().toLowerCase(),list=cats.filter(c=>!q||c.name.toLowerCase().includes(q));
+  $('catGrid').innerHTML=list.length?list.map((c,i)=>{const wide=i===list.length-1&&list.length%3===1;return `<div onclick="openCat(${c.id})" class="ccard rounded-2xl p-2 sm:p-3 cursor-pointer flex items-center justify-center text-center relative ${wide?'col-span-3 flex-row gap-3 min-h-[60px]':'flex-col gap-1 min-h-[84px]'}">
+    <button data-need="edit" onclick="event.stopPropagation();editCat(${c.id})" title="تعديل القسم" class="absolute top-1 left-1 p-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700"><i data-lucide="edit-2" class="w-3 h-3"></i></button>
+    <div class="w-7 h-7 rounded-lg gg text-white flex items-center justify-center shadow-sm"><i data-lucide="utensils" class="w-3.5 h-3.5"></i></div>
+    <h3 class="text-[11px] sm:text-sm font-black leading-tight line-clamp-2 text-brand-950">${esc(c.name)}</h3>
+    <span class="text-[10px] font-bold text-brand-600">${dishes.filter(d=>d.category_id===c.id).length} أطباق</span></div>`}).join(''):'<div class="col-span-3 bg-white rounded-3xl border border-brand-200 p-6 text-center font-bold text-sm">لا توجد أقسام مطابقة للبحث</div>';
+  ic();
+}
+function renderHomeCards(){
+  const act={insert:'أضاف',update:'عدّل',delete:'حذف'};
+  $('changesList').innerHTML=changes.length?changes.map(x=>`<div class="flex items-start justify-between gap-2 p-2 rounded-xl bg-brand-50/80"><div class="min-w-0"><span class="font-black text-brand-900">${esc(x.actor)}</span> ${act[x.action]||''} <span class="font-bold text-brand-800">${esc(x.item_name)}</span>${x.detail?`<div class="text-[11px] text-brand-600">${esc(x.detail)}</div>`:''}</div><span class="text-[10px] text-brand-500 shrink-0">${new Date(x.at).toLocaleString('ar-IQ',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div>`).join(''):'<p class="text-brand-600">لا توجد تعديلات بعد.</p>';
+  const out=dishes.filter(d=>d.stock<=0);$('outCount').textContent=out.length;
+  $('outList').innerHTML=out.length?out.map(d=>`<button onclick="outClick(${d.id})" class="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-rose-50 hover:bg-rose-100"><span class="font-bold truncate text-rose-950">${esc(d.name)}</span><span class="text-[10px] text-rose-700 shrink-0">${esc(cats.find(c=>c.id===d.category_id)?.name||'')}</span></button>`).join(''):'<p class="text-brand-600">لا توجد أطباق منتهية.</p>';
+}
+const outClick=id=>can('edit')?openDish(id):openCat(dishes.find(d=>d.id===id).category_id);
+
+function addNewCat(){
+  $('cModalTitle').textContent='إضافة قسم جديد';
+  $('cId').value='';$('cName').value='';$('cDesc').value='';$('cGroup').value='popular';modal('catModal',true);
+}
+function editCat(id){
+  const c=cats.find(x=>x.id===id);
+  $('cModalTitle').textContent='تعديل بيانات القسم';
+  $('cId').value=c.id;$('cName').value=c.name;$('cDesc').value=c.description||'';$('cGroup').value=c.group_type||'popular';modal('catModal',true);
+}
+async function saveCat(e){
+  e.preventDefault();
+  const id=$('cId').value,name=$('cName').value.trim(),description=$('cDesc').value.trim()||null,group_type=$('cGroup').value;
+  if(id){
+    const r=await q(sb.from('categories').update({name,description,group_type}).eq('id',+id).select(),true);if(!r.ok)return;
+    const c=db.categories.find(x=>x.id===+id);if(c)Object.assign(c,r.data[0]);
+    logChange('update',name,'تعديل بيانات القسم');
+    toast('تم تعديل بيانات القسم بنجاح');
+  }else{
+    const row={slug:'c'+Date.now().toString(36),group_type,name,description,icon:'utensils',sort_order:Math.max(0,...db.categories.map(x=>x.sort_order))+1};
+    const r=await q(sb.from('categories').insert(row).select(),true);if(!r.ok)return;
+    db.categories.push(r.data[0]);
+    logChange('insert',name,'إضافة قسم جديد');
+    toast('تمت إضافة القسم بنجاح');
+  }
+  modal('catModal',false);load();
+}
+
+function renderDishes(){
+  const c=cats.find(x=>x.id===cur);if(!c)return;
+  const bs=subs.filter(x=>x.category_id===cur);if(curSub&&!bs.some(x=>x.id===curSub))curSub=null;
+  const tab=(id,t,n)=>`<button onclick="setSub(${id})" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border transition ${curSub===id?'gg text-white border-transparent shadow-md shadow-orange-500/20':'bg-white text-brand-800 border-brand-200 hover:bg-brand-50'}">${esc(t)} <span class="opacity-75">${n}</span></button>`;
+  $('subTabs').innerHTML=bs.length?tab(null,'الكل',dishes.filter(d=>d.category_id===cur).length)+bs.map(x=>tab(x.id,x.name,dishes.filter(d=>d.subcategory_id===x.id).length)).join(''):'';
+  const all=dishes.filter(d=>d.category_id===cur&&(!curSub||d.subcategory_id===curSub)),q=$('dSearch').value.trim().toLowerCase(),f=$('dFilter').value;
+  $('catTitle').textContent=c.name;$('catCount').textContent=`(${all.length} أطباق)`;
+  const list=all.filter(d=>(!q||d.name.toLowerCase().includes(q)||(d.description||'').toLowerCase().includes(q))&&(f==='all'||(f==='available'&&isOn(d))||(f==='unavailable'&&!isOn(d))||(f==='low'&&isLow(d))));
+  $('dishEmpty').classList.toggle('hidden',list.length>0);
+  $('dishGrid').innerHTML=list.map(d=>{const on=isOn(d),out=d.stock<=0,b='p-1 rounded-md border';return `
+  <article class="bg-white rounded-2xl border border-brand-200/90 overflow-hidden flex flex-col justify-between hover:shadow-md hover:border-brand-400 transition ${on?'':'opacity-80'}">
+    <div class="relative h-20 sm:h-28 bg-brand-50"><img src="${esc(d.image_url||FALL)}" loading="lazy" onerror="this.src='${FALL}'" alt="${esc(d.name)}" class="w-full h-full object-cover ${on?'':'grayscale-[60%]'}">
+      <span class="absolute top-1 right-1 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md text-white ${on?'bg-brand-600':'bg-rose-600'}">${out?'نفدت':d.is_available?'متوفر':'متوقف'}</span></div>
+    <div class="p-1.5 sm:p-2.5 space-y-1">
+      <h3 class="text-[11px] sm:text-sm font-black leading-tight line-clamp-2 min-h-[2rem] text-brand-950">${esc(d.name)}</h3>
+      <div class="flex items-center justify-between"><span class="text-[11px] sm:text-sm font-black text-brand-600">${fmt(d.price)}</span><span class="text-[10px] font-bold ${isLow(d)?'text-amber-600':out?'text-rose-600':'text-brand-700'}">${d.stock} حبة</span></div>
+      <div class="flex items-center justify-between gap-0.5">
+        <button data-need="edit" onclick="dec(${d.id})" title="خصم حبة" class="${b} border-brand-200 bg-brand-50 text-brand-800 text-[10px] font-black px-1.5 hover:bg-brand-100">-1</button>
+        <button data-need="edit" onclick="toggleAvail(${d.id})" title="تبديل التوفر" class="${b} border-brand-200 bg-brand-50 hover:bg-brand-100"><i data-lucide="${d.is_available?'toggle-right':'toggle-left'}" class="w-3.5 h-3.5 ${d.is_available?'text-brand-600':'text-rose-500'}"></i></button>
+        <button data-need="edit" onclick="openDish(${d.id})" title="تعديل" class="${b} border-brand-200 bg-orange-50 text-brand-700 hover:bg-orange-100"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+        <button data-need="delete" onclick="delDish(${d.id})" title="حذف" class="${b} border-rose-100 bg-rose-50 text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+      </div></div></article>`}).join('');
+  ic();
+}
+async function patch(id,vals,msg,type){
+  const item=db.menu_items.find(x=>x.id===id);
+  if(!item)return;
+  const r=await q(sb.from('menu_items').update({...vals,updated_at:new Date().toISOString()}).eq('id',id).select(),true);if(!r.ok)return;
+  Object.assign(item,r.data[0]);
+  logChange('update',item.name,msg);
+  load();toast(msg,type);
+}
+function dec(id){const d=dishes.find(x=>x.id===id);if(d.stock<=0)return toast('عدد الحبات 0 بالفعل','warning');
+  const s=d.stock-1;patch(id,s===0?{stock:0,is_available:false}:{stock:s},`المتبقي من "${d.name}": ${s} حبة`,'info')}
+function toggleAvail(id){const d=dishes.find(x=>x.id===id);patch(id,{is_available:!d.is_available},d.is_available?`"${d.name}" غير متوفر الآن`:`"${d.name}" متوفر الآن`,d.is_available?'warning':'success')}
+function delDish(id){const d=dishes.find(x=>x.id===id);confirmBox('حذف الطبق',`هل أنت متأكد من حذف "${d.name}"؟ لا يمكن التراجع عن الحذف.`,async()=>{
+  const r=await q(sb.from('menu_items').delete().eq('id',id).select(),true);if(!r.ok)return;
+  db.menu_items=db.menu_items.filter(x=>x.id!==id);
+  logChange('delete',d.name,'حذف الطبق من المنيو');
+  load();toast('تم حذف الطبق','info')})}
+
+/* ===== المسودة: تعديل أطباق القسم دفعة واحدة (محلياً) ===== */
+let draftMode=false,draftCat=null,draft={},draftState='idle',draftTimer=null,draftSaved='';
+const dBase=id=>dishes.find(d=>d.id===+id);
+const dVal=(d,k)=>(draft[d.id]&&k in draft[d.id])?draft[d.id][k]:d[k];
+const dCount=()=>Object.keys(draft).length;
+function dInfo(){
+  const n=dCount(),e=$('draftInfo');if(!e)return;
+  let t=n?`${n} ${n===1?'طبق معدّل':'أطباق معدّلة'} — لم تُرفع بعد إلى المنيو.`:'عدّل الاسم أو السعر أو الحالة مباشرة، وتُحفظ المسودة تلقائياً. لن يتغير المنيو حتى تضغط "رفع التعديلات".';
+  if(draftState==='saving')t+=' • جارٍ الحفظ...';
+  else if(draftState==='saved')t+=` • تم حفظ المسودة تلقائياً ${draftSaved}`;
+  e.textContent=t;
+  const p=$('dPublish'),x=$('dDiscard');if(p)p.disabled=!n;if(x)x.disabled=!n;
+}
+function dStatusBtn(d){
+  const av=dVal(d,'is_available'),out=d.stock<=0;
+  return `<button type="button" id="ds_${d.id}" onclick="dToggle(${d.id})" class="sm:col-span-4 border rounded-xl py-2.5 text-xs font-black flex items-center justify-center gap-1.5 ${av?'bg-brand-50 border-brand-300 text-brand-800':'bg-rose-50 border-rose-300 text-rose-700'}"><i data-lucide="${av?'toggle-right':'toggle-left'}" class="w-4 h-4"></i>${av?(out?'متوفر (نفدت الكمية)':'متوفر'):'غير متوفر'}</button>`;
+}
+function dRow(d){
+  const mod=!!draft[d.id],bad=mod&&draft[d.id].name==='';
+  return `<div id="dr_${d.id}" class="rounded-2xl border p-2.5 flex items-center gap-2.5 ${bad?'border-rose-400':mod?'border-brand-400':'border-brand-200'} ${mod?'bg-brand-50/50':'bg-white'}">
+    <label class="relative shrink-0 cursor-pointer" title="تغيير الصورة"><img id="di_${d.id}" src="${esc(dVal(d,'image_url')||FALL)}" onerror="this.src='${FALL}'" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover bg-brand-50"><span class="absolute -bottom-1 -left-1 p-1 rounded-lg bg-white border border-brand-200 text-brand-700"><i data-lucide="camera" class="w-3 h-3"></i></span><input type="file" accept="image/*" class="hidden" onchange="dUpImg(event,${d.id})"></label>
+    <div class="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-12 gap-2 items-center">
+      <input value="${esc(dVal(d,'name'))}" oninput="dEdit(${d.id},'name',this.value)" aria-label="اسم الطبق" class="inp font-bold col-span-2 sm:col-span-5">
+      <div class="relative sm:col-span-3"><input value="${fmt(dVal(d,'price'))}" inputmode="numeric" dir="ltr" oninput="fmtInput(this);dEdit(${d.id},'price',this.value)" aria-label="السعر" class="inp text-left font-black" style="padding-left:2.75rem"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-brand-600 pointer-events-none">د.ع</span></div>
+      ${dStatusBtn(d)}
+    </div>
+    <button type="button" id="dv_${d.id}" onclick="dRevert(${d.id})" title="تراجع عن تعديلات هذا الطبق" class="shrink-0 p-2 rounded-xl bg-brand-100 text-brand-800 ${mod?'':'invisible'}"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
+  </div>`;
+}
+function renderDraft(){
+  if(!cats.find(x=>x.id===draftCat))return;
+  const list=dishes.filter(d=>d.category_id===draftCat);
+  $('draftList').innerHTML=list.length?list.map(dRow).join(''):'<div class="bg-white rounded-3xl border border-brand-200 p-8 text-center text-sm font-bold">لا توجد أطباق في هذا القسم.</div>';
+  dInfo();ic();
+}
+function dMark(id){
+  const r=$('dr_'+id);if(!r)return;const m=!!draft[id],bad=m&&draft[id].name==='';
+  r.classList.toggle('border-rose-400',bad);r.classList.toggle('border-brand-400',m&&!bad);r.classList.toggle('border-brand-200',!m);
+  r.classList.toggle('bg-brand-50/50',m);r.classList.toggle('bg-white',!m);
+  $('dv_'+id).classList.toggle('invisible',!m);dInfo();
+}
+function dEdit(id,k,raw){
+  const d=dBase(id);if(!d)return;
+  const v=k==='price'?(parseInt(String(raw).replace(/\D/g,''))||0):k==='name'?String(raw).trim():raw;
+  const e=draft[id]||(draft[id]={});
+  if(v===d[k]||(k==='image_url'&&!v&&!d[k]))delete e[k];else e[k]=v;
+  if(!Object.keys(e).length)delete draft[id];
+  dMark(id);dSchedule();
+}
+function dToggle(id){const d=dBase(id);dEdit(id,'is_available',!dVal(d,'is_available'));$('ds_'+id).outerHTML=dStatusBtn(d);ic()}
+function dRevert(id){delete draft[id];const r=$('dr_'+id);if(r)r.outerHTML=dRow(dBase(id));ic();dInfo();dSchedule()}
+
+function compressToBlob(f){return new Promise(res=>{const im=new Image(),u=URL.createObjectURL(f);
+  im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+    cv.toBlob(b=>{if(b&&b.type==='image/webp')return res(b);cv.toBlob(j=>res(j),'image/jpeg',.82)},'image/webp',.78)};
+  im.onerror=()=>res(null);im.src=u})}
+async function uploadImage(f){
+  const blob=await compressToBlob(f);if(!blob)return null;
+  const ext=blob.type==='image/webp'?'webp':'jpg',path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+  const r=await sb.storage.from('menu-images').upload(path,blob,{contentType:blob.type,cacheControl:'31536000'});
+  if(r.error){console.error(r.error);return null}
+  return sb.storage.from('menu-images').getPublicUrl(path).data.publicUrl;
+}
+
+async function dUpImg(e,id){const f=e.target.files[0];e.target.value='';if(!f)return;
+  const url=await uploadImage(f);if(!url)return toast('تعذر رفع الصورة','error');
+  dEdit(id,'image_url',url);const im=$('di_'+id);if(im)im.src=url;toast('تمت إضافة الصورة إلى المسودة')}
+
+function dSchedule(){clearTimeout(draftTimer);draftState='saving';dInfo();draftTimer=setTimeout(()=>{draftTimer=null;saveDraft()},300)}
+async function saveDraft(){
+  const cat=draftCat;if(cat===null)return;
+  const snap=JSON.parse(JSON.stringify(draft));let r;
+  if(Object.keys(snap).length){db.menu_drafts[cat]=snap;r=await sb.from('menu_drafts').upsert({category_id:cat,draft:snap,updated_at:new Date().toISOString()})}
+  else{delete db.menu_drafts[cat];r=await sb.from('menu_drafts').delete().eq('category_id',cat)}
+  if(r.error){console.error(r.error);toast('تعذر حفظ المسودة','error');return}
+  if(draftCat===cat){draftState='saved';draftSaved=new Date().toLocaleTimeString('ar-IQ',{hour:'2-digit',minute:'2-digit'});dInfo()}
+}
+function leaveDraft(){let p=Promise.resolve();if(draftTimer){clearTimeout(draftTimer);draftTimer=null;p=saveDraft()}draftMode=false;draft={};draftCat=null;draftState='idle';return p}
+function dPrune(){
+  const ids=new Set(dishes.filter(d=>d.category_id===draftCat).map(d=>d.id));
+  for(const k of Object.keys(draft)){const d=dBase(k);
+    if(!d||!ids.has(d.id)){delete draft[k];continue}
+    for(const f of Object.keys(draft[k]))if(draft[k][f]===d[f])delete draft[k][f];
+    if(!Object.keys(draft[k]).length)delete draft[k]}
+}
+function openDraft(){
+  if(!can('edit')||cur===null)return;
+  draftMode=true;draftCat=cur;draft=JSON.parse(JSON.stringify(db.menu_drafts[cur]||{}));draftState='idle';
+  dPrune();render();
+}
+function closeDraft(){leaveDraft();render()}
+function discardDraft(){
+  if(!dCount())return;
+  confirmBox('حذف المسودة','سيتم حذف كل التعديلات غير المرفوعة لهذا القسم. لن يتأثر المنيو الحالي.',()=>{
+    clearTimeout(draftTimer);draftTimer=null;draft={};saveDraft();if(draftMode)renderDraft()})
+}
+function publishDraft(){
+  const c=cats.find(x=>x.id===draftCat),n=dCount();if(!c||!n)return;
+  const bad=Object.keys(draft).find(id=>draft[id].name==='');
+  if(bad){toast('يوجد طبق بدون اسم، اكتب الاسم أو تراجع عن تعديله','error');const r=$('dr_'+bad);if(r)r.scrollIntoView({block:'center'});return}
+  confirmBox('رفع التعديلات',`سيتم تطبيق تعديلات ${n} ${n===1?'طبق':'أطباق'} على قسم "${c.name}" وستظهر فوراً في المنيو. تُحفظ نسخة احتياطية قبل الرفع.`,async()=>{
+    if(!await createBackupSnapshot(`نسخة تلقائية قبل رفع مسودة "${c.name}"`))return;
+    const now=new Date().toISOString(),cat=draftCat;
+    clearTimeout(draftTimer);draftTimer=null;
+    const res=await Promise.all(Object.entries(draft).map(([id,ch])=>sb.from('menu_items').update({...ch,updated_at:now}).eq('id',+id).select()));
+    const fail=res.find(r=>r.error||!r.data||!r.data.length);
+    if(fail){console.error(fail.error);toast('تعذر رفع بعض التعديلات، تحقق من الصلاحيات','error');return}
+    res.forEach(r=>{const row=r.data[0],item=db.menu_items.find(x=>x.id===row.id);if(item)Object.assign(item,row)});
+    await sb.from('menu_drafts').delete().eq('category_id',cat);
+    logChange('update',c.name,`رفع تعديلات المسودة (${n} أطباق)`);
+    delete db.menu_drafts[cat];
+    draftMode=false;draft={};draftCat=null;draftState='idle';
+    load();toast('تم رفع التعديلات إلى المنيو بنجاح')})
+}
+
+/* ===== نافذة الطبق ===== */
+function setImg(u){img=u||'';$('dPrev').src=img||'https://placehold.co/200x160/ffedd5/ea580c?text=Lebanese+House';$('dClear').classList.toggle('hidden',!img)}
+const clearImg=()=>setImg('');
+function fmtInput(i){const r=i.value.replace(/\D/g,'');i.value=r?Number(r).toLocaleString('en-US'):''}
+function fillSubs(sel){const l=subs.filter(x=>x.category_id===+$('dCat').value);$('dSubWrap').classList.toggle('hidden',!l.length);$('dSub').innerHTML=l.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');if(sel)$('dSub').value=sel}
+function openDish(id=null){
+  $('dCat').innerHTML=cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  const d=id?dishes.find(x=>x.id===id):null;
+  $('dTitle').textContent=d?'تعديل الطبق':'إضافة طبق جديد';
+  $('dId').value=d?d.id:'';$('dName').value=d?d.name:'';$('dCat').value=d?d.category_id:cur;fillSubs(d?d.subcategory_id:curSub);
+  $('dPrice').value=d?fmt(d.price):'';$('dStock').value=d?d.stock:15;$('dLow').value=d?d.low_stock_alert:3;
+  $('dEmoji').value=d?.emoji||'';$('dBadge').value=d?.badge||'';
+  $('dDesc').value=d?.description||'';$('dAvail').checked=d?d.is_available:true;setImg(d?.image_url);
+  modal('dishModal',true);
+}
+async function upImg(e){
+  const f=e.target.files[0];if(!f)return;
+  toast('جارٍ رفع الصورة...','info');
+  const url=await uploadImage(f);
+  if(!url)return toast('تعذر رفع الصورة','error');
+  setImg(url);toast('تم إرفاق الصورة');e.target.value='';
+}
+async function saveDish(e){
+  e.preventDefault();
+  const id=$('dId').value,row={
+    name:$('dName').value.trim(),
+    category_id:+$('dCat').value,
+    price:parseInt($('dPrice').value.replace(/\D/g,''))||0,
+    stock:Math.max(0,+$('dStock').value||0),
+    low_stock_alert:Math.max(1,+$('dLow').value||3),
+    description:$('dDesc').value.trim()||null,
+    image_url:img||null,
+    emoji:$('dEmoji').value.trim()||null,
+    badge:$('dBadge').value.trim()||null,
+    is_available:$('dAvail').checked,
+    subcategory_id:$('dSubWrap').classList.contains('hidden')?null:(+$('dSub').value||null),
+    updated_at:new Date().toISOString()
+  };
+  if(id){
+    const r=await q(sb.from('menu_items').update(row).eq('id',+id).select(),true);if(!r.ok)return;
+    const item=db.menu_items.find(x=>x.id===+id);if(item)Object.assign(item,r.data[0]);
+    logChange('update',row.name,'تعديل تفاصيل الطبق');
+    toast('تم تحديث الطبق بنجاح');
+  }else{
+    row.sort_order=Math.max(0,...db.menu_items.map(d=>d.sort_order))+1;
+    const r=await q(sb.from('menu_items').insert(row).select(),true);if(!r.ok)return;
+    db.menu_items.push(r.data[0]);
+    logChange('insert',row.name,'إضافة طبق جديد');
+    toast('تمت إضافة الطبق بنجاح');
+  }
+  modal('dishModal',false);cur=row.category_id;load();
+}
+
+/* ===== بوكس المناسبات ===== */
+function openOcc(){occOpen=true;staffOpen=backupOpen=false;cur=null;render();closeSide()}
+function renderOcc(){
+  const qv=($('occSearch').value||'').trim().toLowerCase(),list=occs.filter(o=>!qv||o.name.toLowerCase().includes(qv)||(o.serves||'').toLowerCase().includes(qv));
+  $('occCountLbl').textContent=`(${occs.length} بوكسات)`;
+  $('occEmpty').classList.toggle('hidden',list.length>0);
+  const b='p-1 rounded-md border';
+  $('occGrid').innerHTML=list.map(o=>{const on=o.is_available;return `
+  <article class="bg-white rounded-2xl border border-brand-200/90 overflow-hidden flex flex-col justify-between hover:shadow-md hover:border-brand-400 transition ${on?'':'opacity-80'}">
+    <div class="relative h-20 sm:h-28 bg-brand-50"><img src="${esc(o.image_url||FALL)}" loading="lazy" onerror="this.src='${FALL}'" alt="${esc(o.name)}" class="w-full h-full object-cover ${on?'':'grayscale-[60%]'}">
+      <span class="absolute top-1 right-1 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md text-white ${on?'bg-brand-600':'bg-rose-600'}">${on?'متوفر':'متوقف'}</span></div>
+    <div class="p-1.5 sm:p-2.5 space-y-1">
+      <h3 class="text-[11px] sm:text-sm font-black leading-tight line-clamp-2 min-h-[2rem] text-brand-950">${esc(o.emoji||'')} ${esc(o.name)}</h3>
+      <div class="flex items-center justify-between gap-1"><span class="text-[11px] sm:text-sm font-black text-brand-600">${fmt(o.price)}</span><span class="text-[10px] font-bold text-brand-700 truncate">${esc(o.serves||'')}</span></div>
+      <div class="flex items-center justify-between gap-0.5">
+        <button data-need="edit" onclick="toggleOcc(${o.id})" title="تبديل التوفر" class="${b} border-brand-200 bg-brand-50 hover:bg-brand-100"><i data-lucide="${on?'toggle-right':'toggle-left'}" class="w-3.5 h-3.5 ${on?'text-brand-600':'text-rose-500'}"></i></button>
+        <button data-need="edit" onclick="openOccModal(${o.id})" title="تعديل" class="${b} border-brand-200 bg-orange-50 text-brand-700 hover:bg-orange-100"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+        <button data-need="delete" onclick="delOcc(${o.id})" title="حذف" class="${b} border-rose-100 bg-rose-50 text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+      </div></div></article>`}).join('');
+  ic();
+}
+function setOccImg(u){oimg=u||'';$('oPrev').src=oimg||'https://placehold.co/200x160/ffedd5/ea580c?text=Lebanese+House';$('oClear').classList.toggle('hidden',!oimg)}
+const clearOccImg=()=>setOccImg('');
+function openOccModal(id=null){
+  const o=id?occs.find(x=>x.id===id):null;
+  $('oTitle').textContent=o?'تعديل البوكس':'إضافة بوكس جديد';
+  $('oId').value=o?o.id:'';$('oName').value=o?o.name:'';$('oPrice').value=o?fmt(o.price):'';$('oServes').value=o?.serves||'';
+  $('oEmoji').value=o?.emoji||'';$('oBadge').value=o?.badge||'';$('oDesc').value=o?.description||'';$('oAvail').checked=o?o.is_available:true;setOccImg(o?.image_url);
+  modal('occModal',true);
+}
+async function upOccImg(e){
+  const f=e.target.files[0];if(!f)return;
+  toast('جارٍ رفع الصورة...','info');
+  const url=await uploadImage(f);
+  if(!url)return toast('تعذر رفع الصورة','error');
+  setOccImg(url);toast('تم إرفاق الصورة');e.target.value='';
+}
+async function saveOcc(e){
+  e.preventDefault();
+  const id=$('oId').value,row={
+    name:$('oName').value.trim(),
+    price:parseInt($('oPrice').value.replace(/\D/g,''))||0,
+    serves:$('oServes').value.trim()||null,
+    emoji:$('oEmoji').value.trim()||null,
+    badge:$('oBadge').value.trim()||null,
+    description:$('oDesc').value.trim()||null,
+    image_url:oimg||null,
+    is_available:$('oAvail').checked,
+    updated_at:new Date().toISOString()
+  };
+  if(id){
+    const r=await q(sb.from('occasion_boxes').update(row).eq('id',+id).select(),true);if(!r.ok)return;
+    const o=db.occasion_boxes.find(x=>x.id===+id);if(o)Object.assign(o,r.data[0]);
+    logChange('update',row.name,'تعديل بوكس مناسبات');
+    toast('تم تحديث البوكس بنجاح');
+  }else{
+    row.sort_order=Math.max(0,...db.occasion_boxes.map(x=>x.sort_order))+1;
+    const r=await q(sb.from('occasion_boxes').insert(row).select(),true);if(!r.ok)return;
+    db.occasion_boxes.push(r.data[0]);
+    logChange('insert',row.name,'إضافة بوكس مناسبات جديد');
+    toast('تمت إضافة البوكس بنجاح');
+  }
+  modal('occModal',false);load();
+}
+async function toggleOcc(id){
+  const o=db.occasion_boxes.find(x=>x.id===id);if(!o)return;
+  const r=await q(sb.from('occasion_boxes').update({is_available:!o.is_available,updated_at:new Date().toISOString()}).eq('id',id).select(),true);if(!r.ok)return;
+  Object.assign(o,r.data[0]);
+  const m=o.is_available?`"${o.name}" متوفر الآن`:`"${o.name}" غير متوفر الآن`;
+  logChange('update',o.name,m);load();toast(m,o.is_available?'success':'warning');
+}
+function delOcc(id){const o=db.occasion_boxes.find(x=>x.id===id);confirmBox('حذف البوكس',`هل أنت متأكد من حذف "${o.name}"؟ لا يمكن التراجع عن الحذف.`,async()=>{
+  const r=await q(sb.from('occasion_boxes').delete().eq('id',id).select(),true);if(!r.ok)return;
+  db.occasion_boxes=db.occasion_boxes.filter(x=>x.id!==id);
+  logChange('delete',o.name,'حذف بوكس مناسبات');
+  load();toast('تم حذف البوكس','info')})}
+
+/* ===== الحسابات والصلاحيات ===== */
+function openStaff(){if(!can('staff'))return;staffOpen=true;backupOpen=occOpen=false;cur=null;render();closeSide()}
+const updBadge=()=>{const n=staff.filter(u=>u.status==='pending').length,b=$('staffBadge');if(b){b.textContent=n;b.classList.toggle('hidden',!n)}};
+const roleOpts=sel=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
+function renderStaff(){
+  updBadge();
+  const list=[...staff].sort((a,b)=>(b.status==='pending')-(a.status==='pending'));
+  $('staffList').innerHTML=list.map(u=>{const self=u.user_id===me.user_id,dis=self?'disabled':'',pend=u.status==='pending';return `
+  <div class="rounded-2xl border ${pend?'border-amber-300 bg-amber-50/60':'border-brand-200 bg-white'} p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+    <div class="flex items-center gap-3"><div class="w-11 h-11 rounded-xl gg text-white flex items-center justify-center font-black">${esc(u.display_name[0])}</div>
+      <div class="font-black">${esc(u.display_name)} ${self?'<span class="text-[11px] text-brand-600">(أنت)</span>':''}${pend?' <span class="text-[11px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">بانتظار الموافقة</span>':''}<span class="block text-[11px] text-brand-600 font-bold">${u.last_login_at?'آخر دخول: '+new Date(u.last_login_at).toLocaleString('ar-IQ',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'لم يدخل بعد'}</span></div></div>
+    <div class="flex flex-wrap items-center gap-2">
+    ${pend?`<select id="rs_${u.user_id}" class="px-3 py-2 rounded-xl bg-white border border-brand-200 text-xs font-bold">${roleOpts('editor')}</select>
+      <button onclick="approveStaff('${u.user_id}')" class="px-3.5 py-2 rounded-xl gg text-white text-xs font-extrabold">موافقة ومنح الصلاحية</button>
+      <button onclick="delStaff('${u.user_id}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold">رفض</button>`
+    :`<select ${dis} onchange="updateStaffRole('${u.user_id}',this.value)" class="px-3 py-2 rounded-xl bg-brand-50 border border-brand-200 text-xs font-bold disabled:opacity-60">${roleOpts(u.role)}</select>
+      <button ${dis} onclick="toggleStaffActive('${u.user_id}')" class="px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50 ${u.is_active?'bg-brand-50 text-brand-800':'bg-rose-50 text-rose-700'}">${u.is_active?'مفعّل':'موقوف'}</button>
+      <button ${dis} onclick="delStaff('${u.user_id}')" title="حذف الحساب" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white disabled:opacity-40"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`}
+    </div></div>`}).join('')||'<p class="text-center text-sm text-brand-600 py-6">لا توجد حسابات</p>';
+}
+async function approveStaff(id){
+  const u=db.staff_profiles.find(x=>x.user_id===id);if(!u)return;
+  const r=await q(sb.from('staff_profiles').update({role:$('rs_'+id).value,status:'approved'}).eq('user_id',id).select(),true);
+  if(r.ok){Object.assign(u,r.data[0]);load();toast('تمت الموافقة ومنح الصلاحية')}
+}
+async function updateStaffRole(id,role){
+  const u=db.staff_profiles.find(x=>x.user_id===id);if(!u)return;
+  const r=await q(sb.from('staff_profiles').update({role}).eq('user_id',id).select(),true);
+  if(r.ok){Object.assign(u,r.data[0]);load();toast('تم تحديث الصلاحية')}
+}
+async function toggleStaffActive(id){
+  const u=db.staff_profiles.find(x=>x.user_id===id);if(!u)return;
+  const r=await q(sb.from('staff_profiles').update({is_active:!u.is_active}).eq('user_id',id).select(),true);
+  if(r.ok){Object.assign(u,r.data[0]);load();toast(u.is_active?'تم تفعيل الحساب':'تم إيقاف الحساب')}
+}
+function delStaff(id){const u=staff.find(x=>x.user_id===id);confirmBox('حذف الحساب',`هل أنت متأكد من حذف حساب "${u.display_name}"؟ لا يمكن التراجع.`,async()=>{
+  const r=await q(sb.rpc('delete_staff',{p_user:id}));if(!r.ok)return;
+  db.staff_profiles=db.staff_profiles.filter(x=>x.user_id!==id);load();toast('تم حذف الحساب')})}
+
+/* ===== النسخ الاحتياطي ===== */
+function openBackups(){if(!can('staff'))return;backupOpen=true;staffOpen=occOpen=false;cur=null;render();closeSide()}
+async function createBackupSnapshot(reason){
+  const r=await q(sb.rpc('create_backup',{p_reason:reason}));
+  if(r.ok)await refreshBackups();
+  return r.ok;
+}
+function renderBackups(){
+  $('backupList').innerHTML=backups.map((b,i)=>`<div class="bg-white rounded-2xl border border-brand-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"><div><div class="font-black text-sm">${esc(b.reason)} ${i===0?'<span class="text-[11px] font-extrabold text-brand-700 bg-brand-100 px-2 py-0.5 rounded-md">الأحدث</span>':''}</div><div class="text-xs text-brand-700 mt-0.5">بواسطة: <b>${esc(b.created_by||'-')}</b> • ${b.categories_count} أقسام • ${b.items_count} أطباق</div><div class="text-[11px] text-brand-500">${new Date(b.created_at).toLocaleString('ar-IQ')}</div></div>
+  <div class="flex gap-2"><button onclick="restoreBk(${b.id})" class="px-3.5 py-2 rounded-xl gg text-white text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>الرجوع لهذه النسخة</button><button onclick="delBk(${b.id})" title="حذف النسخة" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>`).join('')||'<div class="bg-white rounded-3xl border border-brand-200 p-8 text-center text-sm font-bold">لا توجد نسخ محفوظة بعد.</div>';
+}
+async function makeBackup(){if(await createBackupSnapshot('نسخة احتياطية يدوية')){load();toast('تم حفظ نسخة احتياطية')}}
+function restoreBk(id){confirmBox('الرجوع إلى نسخة','سيُستبدل المنيو الحالي بمحتوى هذه النسخة، وتُحفظ نسخة من الوضع الحالي قبل ذلك تلقائياً.',async()=>{
+  const b=db.menu_backups.find(x=>x.id===id);if(!b)return;
+  if(!await createBackupSnapshot('نسخة تلقائية قبل الاستعادة'))return;
+  const r=await q(sb.rpc('restore_menu',{p_backup_id:id}));if(!r.ok)return;
+  await fetchAll();
+  logChange('update','المنيو الكامل',`استعادة نسخة: ${b.reason}`);
+  load();toast('تمت استعادة النسخة بنجاح')})}
+function delBk(id){confirmBox('حذف النسخة','هل تريد حذف هذه النسخة الاحتياطية؟',async()=>{
+  const r=await q(sb.from('menu_backups').delete().eq('id',id).select(),true);if(!r.ok)return;
+  db.menu_backups=db.menu_backups.filter(x=>x.id!==id);load();toast('تم حذف النسخة','info')})}
+
+/* ===== تصدير Excel ===== */
+function exportExcel(){
+  if(!window.XLSX)return toast('تعذر تحميل مكتبة Excel، تحقق من الاتصال','error');
+  const rows=[['القسم','اسم الطبق','السعر (د.ع)','الكمية المتوفرة']];
+  cats.forEach(c=>dishes.filter(d=>d.category_id===c.id).forEach(d=>rows.push([c.name+(d.subcategory_id?' - '+(subs.find(x=>x.id===d.subcategory_id)?.name||''):''),d.name,d.price,d.stock])));
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:22},{wch:44},{wch:14},{wch:16}];
+  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'المنيو');
+  const ws2=XLSX.utils.aoa_to_sheet([['اسم البوكس','السعر (د.ع)','يكفي','الحالة'],...occs.map(o=>[o.name,o.price,o.serves||'',o.is_available?'متوفر':'متوقف'])]);ws2['!cols']=[{wch:40},{wch:14},{wch:24},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws2,'بوكس المناسبات');
+  XLSX.writeFile(wb,`bait-lebanani-menu-${new Date().toISOString().slice(0,10)}.xlsx`);closeSide();toast('تم تصدير المنيو إلى Excel');
+}
+
+/* ===== معاينة الزبون ===== */
+function openPreview(){renderPreview();modal('prevModal',true)}
+function renderPreview(){
+  const hide=$('hideOff').checked;
+  let h=`<div class="text-center py-5 rounded-3xl gg text-white shadow-md shadow-orange-500/20"><h2 class="text-2xl sm:text-3xl font-black">البيت البناني | Lebanese House</h2><p class="text-sm mt-1 text-orange-50">قائمة الطعام المتوفرة</p></div>`;
+  cats.forEach(c=>{let ds=dishes.filter(d=>d.category_id===c.id);if(hide)ds=ds.filter(isOn);if(!ds.length)return;
+    h+=`<div class="space-y-3"><h3 class="text-lg sm:text-xl font-black text-brand-950 border-r-4 border-brand-500 pr-3">${esc(c.name)}</h3><div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${ds.map(d=>`
+      <div class="flex gap-3.5 p-3 rounded-2xl bg-white border border-brand-200 shadow-sm ${isOn(d)?'':'opacity-65'}"><img src="${esc(d.image_url||FALL)}" loading="lazy" onerror="this.src='${FALL}'" class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover shrink-0 ${isOn(d)?'':'grayscale'}">
+      <div class="flex-1 flex flex-col justify-between"><div><div class="flex items-start justify-between gap-2"><h4 class="font-extrabold text-sm sm:text-base text-brand-950">${esc(d.name)}</h4>${isOn(d)?'':'<span class="text-rose-600 text-xs font-bold shrink-0">غير متوفر</span>'}</div><p class="text-xs text-brand-700/80 line-clamp-2 mt-1">${esc(d.description)}</p></div>
+      <div class="mt-2 flex items-center justify-between font-black text-brand-600"><span>${fmt(d.price)} <span class="text-xs font-bold">د.ع</span></span><span class="text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md">متبقي: ${d.stock}</span></div></div></div>`).join('')}</div></div>`});
+  let bx=occs;if(hide)bx=bx.filter(o=>o.is_available);
+  if(bx.length)h+=`<div class="space-y-3"><h3 class="text-lg sm:text-xl font-black text-brand-950 border-r-4 border-brand-500 pr-3">بوكس المناسبات</h3><div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${bx.map(o=>`
+    <div class="flex gap-3.5 p-3 rounded-2xl bg-white border border-brand-200 shadow-sm ${o.is_available?'':'opacity-65'}"><img src="${esc(o.image_url||FALL)}" loading="lazy" onerror="this.src='${FALL}'" class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover shrink-0 ${o.is_available?'':'grayscale'}">
+    <div class="flex-1 flex flex-col justify-between"><div><div class="flex items-start justify-between gap-2"><h4 class="font-extrabold text-sm sm:text-base text-brand-950">${esc(o.emoji||'')} ${esc(o.name)}</h4>${o.is_available?'':'<span class="text-rose-600 text-xs font-bold shrink-0">غير متوفر</span>'}</div><p class="text-xs text-brand-700/80 line-clamp-2 mt-1">${esc(o.serves||'')}${o.badge?' • '+esc(o.badge):''}</p></div>
+    <div class="mt-2 flex items-center justify-between font-black text-brand-600"><span>${fmt(o.price)} <span class="text-xs font-bold">د.ع</span></span></div></div></div>`).join('')}</div></div>`;
+  $('prevBody').innerHTML=h;
+}
+
+/* استعادة الجلسة عند التحديث */
+(async function init(){
+  try{const {data:{session}}=await sb.auth.getSession();if(session&&await startSession())return}catch(e){console.error(e)}
+  ic();
+})();
+</script>
+</body>
+</html>
